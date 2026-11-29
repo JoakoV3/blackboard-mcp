@@ -497,6 +497,7 @@ export class BlackboardSession {
       const all = this.lastZoomList ?? [];
       const selected = all.map((rec, index) => ({ rec, index })).filter(({ rec }) => matchesZoomFilter(rec, opts.filter));
       if (selected.length) mkdirSync(destDir, { recursive: true });
+      const usedFiles = new Set<string>();
       for (let n = 0; n < selected.length; n++) {
         const { rec, index } = selected[n];
         const base = zoomResultBase(rec);
@@ -504,20 +505,24 @@ export class BlackboardSession {
           // The first recording uses the list already open; every later one starts from a fresh list.
           if (n > 0) await this.openZoomRecordingList(page, launchUrl);
           const files = await this.openZoomRecordingDetail(page, rec, index);
-          const wanted = files.find((f) => f.fileType?.toUpperCase() === fileType.toUpperCase() && f.playUrl);
-          if (!wanted) {
+          // A recording can hold several files of the same type (paused/resumed segments, separate views): get them all.
+          const wanted = files.filter((f) => f.fileType?.toUpperCase() === fileType.toUpperCase() && f.playUrl);
+          if (!wanted.length) {
             results.push({ ...base, skipped: `no playable ${fileType} file for this recording` });
             continue;
           }
           const name = `${base.date ?? "recording"} ${rec.topic ?? rec.meetingNumber ?? index}`.replace(/[\\/:*?"<>|]+/g, "_").slice(0, 140);
-          const file = join(destDir, `${name}.${fileType}`);
-          if (existsSync(file) && wanted.fileSize && statSync(file).size === wanted.fileSize) {
-            results.push({ ...base, file, bytes: wanted.fileSize, skipped: "already downloaded" });
-            continue;
+          for (let p = 0; p < wanted.length; p++) {
+            const part = wanted.length > 1 ? ` - part ${p + 1}` : "";
+            const file = uniqueFile(destDir, `${name}${part}`, fileType, usedFiles);
+            try {
+              const mediaUrl = await this.resolveZoomMediaUrl(context, wanted[p].playUrl!, fileType);
+              const bytes = await this.streamWithCookies(context, mediaUrl, file);
+              results.push({ ...base, file, bytes });
+            } catch (e) {
+              results.push({ ...base, file, error: e instanceof Error ? e.message : String(e) });
+            }
           }
-          const mediaUrl = await this.resolveZoomMediaUrl(context, wanted.playUrl!, fileType);
-          const bytes = await this.streamWithCookies(context, mediaUrl, file);
-          results.push({ ...base, file, bytes });
         } catch (e) {
           results.push({ ...base, error: e instanceof Error ? e.message : String(e) });
         }
@@ -689,6 +694,14 @@ export function matchesZoomFilter(rec: { meetingNumber?: string; topic?: string;
   if (filter.topic && !(rec.topic ?? "").toLowerCase().includes(filter.topic.toLowerCase())) return false;
   if (filter.date && zoomLocalDate(rec) !== filter.date) return false;
   return true;
+}
+
+/** A path in `destDir` not yet written in this run, so two recordings with the same date and topic never overwrite each other. */
+function uniqueFile(destDir: string, name: string, ext: string, used: Set<string>): string {
+  let file = join(destDir, `${name}.${ext}`);
+  for (let n = 2; used.has(file); n++) file = join(destDir, `${name} (${n}).${ext}`);
+  used.add(file);
+  return file;
 }
 
 function zoomResultBase(rec: ZoomApiRecording): ZoomDownloadResult {

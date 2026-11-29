@@ -642,7 +642,7 @@ server.registerTool(
   {
     title: "Download Zoom class recordings",
     description:
-      "Opens each course's Zoom LTI 'Clases sincrónicas', goes to Cloud Recordings and downloads the recordings one at a time into ~/Downloads/Blackboard/<course>/Zoom/ as '<YYYY-MM-DD> <topic>.mp4'. Works even when the host disabled the download button (it fetches the stream the Zoom web player plays). Pass `courseId` for one course; omit it to download from every current course. Narrow it to a single recording with `meetingId`, `topic` and/or `date` (all given filters must match; see list_zoom_recordings). Recordings already downloaded with the same size are skipped. Full class videos are large (around 1 GB per 2 hours); use fileType 'm4a' for the much smaller audio-only file.",
+      "Opens each course's Zoom LTI 'Clases sincrónicas', goes to Cloud Recordings and downloads the recordings one at a time into ~/Downloads/Blackboard/<course>/Zoom/ as '<YYYY-MM-DD> <topic>.mp4'. Works even when the host disabled the download button (it fetches the stream the Zoom web player plays). Pass `courseId` for one course; omit it to download from every current course. Narrow it to a single recording with `meetingId`, `topic` and/or `date` (all given filters must match; see list_zoom_recordings). Every file of a recording is downloaded (split recordings become '- part N'), and existing files are overwritten. Full class videos are large (around 1 GB per 2 hours); use fileType 'm4a' for the much smaller audio-only file.",
     inputSchema: {
       courseId: z.string().optional(),
       meetingId: z.string().optional().describe("Zoom meeting ID, as list_zoom_recordings shows it; spaces are ignored (e.g. '813 0790 0208')."),
