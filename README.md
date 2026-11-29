@@ -4,6 +4,8 @@ An MCP server that gives an AI agent eyes on the user's Blackboard Ultra campus:
 
 Developed by **Diego Aguirre (Voftec)**.
 
+> **About this fork.** This is a fork of [voftec/blackboard-mcp](https://github.com/voftec/blackboard-mcp) adapted so that course content can actually be downloaded, including the Zoom class recordings. Upstream's Zoom download relied on the recording's download button, so it failed whenever the host disabled downloads and only ever got some of the recordings. This fork resolves each recording through the Zoom LTI's own API and fetches the file the Zoom web player streams. See [Downloading Zoom recordings](#downloading-zoom-recordings).
+
 Works with any MCP client that speaks stdio - **Devin, Cursor, Codex, Claude Code**, and others. It is not tied to any specific agent.
 
 It works the way a student does - through a normal browser login - so no institutional API keys are needed:
@@ -41,6 +43,19 @@ When the session expires, tools return `Not logged in...` and Devin should call 
 | `download_zoom_recordings` | Downloads Zoom Cloud Recordings one at a time into `~/Downloads/Blackboard/<course>/Zoom/` as `<YYYY-MM-DD> <topic>.mp4`, even when the host disabled the download button. Narrow it to one recording with `meetingId` (e.g. `"813 0790 0208"`), `topic` (substring) and/or `date` (`YYYY-MM-DD`); all given filters must match. `fileType: "m4a"` gets the audio-only file instead of the video. Recordings split into several files are all downloaded (`- part N`); same-name recordings get ` (2)`, ` (3)`... `courseId` and `destDir` optional. |
 | `get_announcements` | Course announcements as plain text. |
 | `get_activity_stream` | The "Actividad" feed: content added, tests/assignments available or due, grades posted, messages. |
+
+### Downloading Zoom recordings
+
+Recorded synchronous classes live in each course's "Zoom - Clases sincrónicas" LTI tool. `list_zoom_recordings` shows them; `download_zoom_recordings` saves them to `~/Downloads/Blackboard/<course>/Zoom/`.
+
+- **Works with downloads disabled.** It does not need the download button: for each recording it opens the detail view, reads the file list from the LTI's JSON response, opens the Zoom web player and streams the signed media URL with the session cookies.
+- **Every file is downloaded.** A recording that was paused and resumed, or saved with separate views, has several files; all of them are saved as `<YYYY-MM-DD> <topic> - part N.mp4`.
+- **Nothing is overwritten within a run.** Two recordings with the same date and topic (for example a class recorded in two sessions) become `<name>.mp4` and `<name> (2).mp4`.
+- **No skip check.** Every selected recording is downloaded each time, replacing a file with the same name from an earlier run. Use the filters to download only what you need.
+- **Filters**: `courseId`, `meetingId` (spaces ignored, e.g. `"813 0790 0208"`), `topic` (case-insensitive substring) and `date` (`YYYY-MM-DD`, the recording's local date). All given filters must match.
+- **Audio only**: `fileType: "m4a"` downloads the much smaller audio file instead of the video (a 2-hour class is around 1 GB as mp4).
+
+Examples: "download yesterday's Sistemas Operativos class", "download every Zoom recording from Ciberseguridad as audio".
 
 ### Annotations computed from Blackboard data (nothing hardcoded)
 
